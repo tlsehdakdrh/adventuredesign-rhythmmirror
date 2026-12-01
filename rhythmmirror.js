@@ -1,4 +1,4 @@
-﻿/* =====================================================================
+/* =====================================================================
  *  리듬미러 연습 화면  -  rhythmmirror.js
  * =====================================================================
  *
@@ -17,7 +17,7 @@
  *  아두이노와 주고받는 글자의 종류 (아두이노 코드와 똑같이 맞춘 약속)
  *  ----------------------------------------------------------------
  *    아두이노 -> 이 화면
- *      H,번호,타격시각ms,위값,오른쪽값,아래값,왼쪽값   "방금 한 번 쳤다"
+ *      H,번호,타격시각ms,위값,오른쪽값,아래값,왼쪽값,중앙값   "방금 한 번 쳤다"
  *      P,n,아두이노시각ms                              "시계 맞추기" 답장
  *      I,...  /  OK,...                                 상태 / 명령 처리 결과
  *    이 화면 -> 아두이노
@@ -80,7 +80,7 @@ const store = {
     try {
       localStorage.setItem('rm_' + key, JSON.stringify(value));
     } catch (e) {
-      // 저장 실패는 무시 
+      // 저장 실패는 무시
     }
   },
 };
@@ -93,17 +93,21 @@ const store = {
 const ZONES = ['center', 'top', 'right', 'bottom', 'left'];
 const ZNAME = { center: '중앙', top: '위', right: '오른쪽', bottom: '아래', left: '왼쪽' };
 
-// 센서 4개가 패드 그림에서 있는 자리. [가로, 세로]이고 -1~1 범위.
+// 센서 5개가 패드 그림에서 있는 자리. [가로, 세로]이고 -1~1 범위.
 // (가로: 오른쪽이 +, 세로: 아래쪽이 +, 화면 그림 좌표와 같은 방향)
-// 순서는 아두이노 핀 순서와 같다:  A0=위, A1=오른쪽, A2=아래, A3=왼쪽
-const SENSOR_POS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+// 순서는 아두이노 핀 순서와 같다:  A0=위, A1=오른쪽, A2=아래, A3=왼쪽, A4=중앙
+const SENSOR_POS = [[0, -1], [1, 0], [0, 1], [-1, 0], [0, 0]];
 
 /* ---------------------------------------------------------------------
  *  상태 변수 : 프로그램이 돌아가는 동안 계속 바뀌는 값들
  * --------------------------------------------------------------------- */
 
 let audioOffset = store.get('audioOffset', 0);  // 이 컴퓨터의 소리 지연 보정값(ms). 따라치기 보정으로 구함.
-let cal = store.get('cal', {});                 // 위치 보정 결과. 예) { top:[0.45,0.2,0.15,0.2], ... }
+let cal = store.get('cal', {});                 // 위치 보정 결과. 예) { top:[0.40,0.15,0.10,0.15,0.20], ... }
+// 센서 개수가 다른(예: 4개짜리) 이전 보정값은 쓸 수 없으니 버린다. 센서가 5개가 되면 위치 보정을 다시 해야 한다.
+for (const z of ZONES) {
+  if (!Array.isArray(cal[z]) || cal[z].length !== SENSOR_POS.length) delete cal[z];
+}
 let hits = [];                                  // 지금까지 친 타격 기록 (맨 뒤가 가장 최근)
 let calZone = null;                             // 지금 위치 보정 중인 구역 (보정 중이 아니면 null)
 let calBuf = [];                                // 위치 보정 중 모아 둔 비율들 (10개 모이면 평균을 냄)
@@ -301,19 +305,19 @@ function onLine(line) {
   if (p[0] === 'P' && p.length >= 3) {
     onSync(p);                       // 시계 맞추기 답장
 
-  } else if (p[0] === 'H' && p.length >= 7) {
-    // 타격 한 번. 형식: H,번호,타격시각,위,오른쪽,아래,왼쪽
+  } else if (p[0] === 'H' && p.length >= 8) {
+    // 타격 한 번. 형식: H,번호,타격시각,위,오른쪽,아래,왼쪽,중앙
     const v = p.slice(1).map(Number);          // 글자를 숫자로 바꾼다
     if (v.every(isFinite)) {                   // 하나라도 숫자가 아니면(깨진 줄) 무시
       const hitMs = v[1];                      // 아두이노 시계로 친 시각
       // 아두이노 시각 -> 이 화면의 시각으로 바꾼다. 시계를 아직 못 맞췄으면 null.
       const pageT = clockOffset === null ? null : hitMs - clockOffset;
-      addHit(pageT, v.slice(2, 6));            // 4개 센서의 피크 값 [위,오른쪽,아래,왼쪽]
+      addHit(pageT, v.slice(2, 7));            // 5개 센서의 피크 값 [위,오른쪽,아래,왼쪽,중앙]
     }
 
-  } else if (p[0] === 'I' && p.length >= 7) {
-    // 상태 보고. 형식: I,문턱값,BPM,기준점 4개
-    $('devInfo').textContent = `문턱 ${p[1]} · 기준점 ${p.slice(3, 7).join('/')}`;
+  } else if (p[0] === 'I' && p.length >= 8) {
+    // 상태 보고. 형식: I,문턱값,BPM,기준점 5개
+    $('devInfo').textContent = `문턱 ${p[1]} · 기준점 ${p.slice(3, 8).join('/')}`;
     $('thr').value = p[1];
 
   } else if (p[0] === 'OK') {
@@ -464,20 +468,20 @@ function flashBeat(k, accent, countIn) {
  * ===================================================================== */
 
 /**
- * 4개 센서 피크를 "비율"로 바꾼다. (합이 1이 되게)
+ * 5개 센서 피크를 "비율"로 바꾼다. (합이 1이 되게)
  * 예) [200, 600, 200, 100] -> 합 1100 -> [0.18, 0.55, 0.18, 0.09]
  * 세게 치면 모든 숫자가 같이 커지지만 비율은 그대로여서, 세기와 상관없이 위치만 남는다.
  */
 function sensorRatio(peaks) {
   const s = peaks.reduce((a, b) => a + b, 0);
-  return s > 0 ? peaks.map(v => v / s) : [0.25, 0.25, 0.25, 0.25];
+  return s > 0 ? peaks.map(v => v / s) : peaks.map(() => 1 / peaks.length);
 }
 
 /**
  * 비율로 간단한 위치 추정값을 만든다.
  *  x = 오른쪽 - 왼쪽   (양수면 오른쪽에 치우침)
  *  y = 위 - 아래       (양수면 위쪽에 치우침)
- * 비율 순서는 [위, 오른쪽, 아래, 왼쪽] 이므로 p[1]이 오른쪽, p[3]이 왼쪽, p[0]이 위, p[2]가 아래.
+ * 비율 순서는 [위, 오른쪽, 아래, 왼쪽] 이므로 p[1]이 오른쪽, p[3]이 왼쪽, p[0]이 위, p[2]가 아래. (p[4]는 중앙 센서라 여기서는 쓰지 않는다)
  */
 function xy(p) {
   return { x: p[1] - p[3], y: p[0] - p[2] };
@@ -490,7 +494,12 @@ function dist2(a, b) {
 
 /** 5곳 위치 보정이 모두 끝났는가? */
 function calReady() {
-  return ZONES.every(z => Array.isArray(cal[z]));
+  return ZONES.every(hasCal);
+}
+
+/** 구역 z의 보정값이 있고, 센서 개수(5개)와 맞는가? */
+function hasCal(z) {
+  return Array.isArray(cal[z]) && cal[z].length === SENSOR_POS.length;
 }
 
 /**
@@ -513,8 +522,8 @@ function classify(p) {
     return best;
   }
   let m = 0;                                          // 가장 큰 센서의 번호 찾기
-  for (let i = 1; i < 4; i++) if (p[i] > p[m]) m = i;
-  return p[m] < 0.38 ? 'center' : ['top', 'right', 'bottom', 'left'][m];
+  for (let i = 1; i < p.length; i++) if (p[i] > p[m]) m = i;
+  return p[m] < 0.38 ? 'center' : ['top', 'right', 'bottom', 'left', 'center'][m];
 }
 
 /**
@@ -546,7 +555,7 @@ function normPos(p) {
  *  아두이노에서 H 줄이 오거나 데모 입력이 들어올 때마다 불린다.
  *
  *  pageT : 친 시각 (이 화면 시계 기준, ms). 시계를 못 맞췄으면 null.
- *  peaks : 4개 센서의 피크 값 [위, 오른쪽, 아래, 왼쪽]
+ *  peaks : 5개 센서의 피크 값 [위, 오른쪽, 아래, 왼쪽, 중앙]
  *
  *  하는 일 순서:
  *   1) 세기와 위치를 계산해서 타격 기록(h)을 만든다.
@@ -604,8 +613,8 @@ function addHit(pageT, peaks) {
     calBuf.push(p);
     $('calMsg').textContent = `${ZNAME[calZone]} ${calBuf.length}/10`;
     if (calBuf.length >= 10) {
-      // 10개 비율의 평균 (센서 4개 각각의 평균)
-      cal[calZone] = [0, 1, 2, 3].map(k => calBuf.reduce((a, q) => a + q[k], 0) / calBuf.length);
+      // 10개 비율의 평균 (센서 5개 각각의 평균)
+      cal[calZone] = p.map((_, k) => calBuf.reduce((a, q) => a + q[k], 0) / calBuf.length);
       store.set('cal', cal);                  // 브라우저에 저장 (다음에 열어도 남음)
       $('calMsg').textContent = `${ZNAME[calZone]} 보정 저장됨` + (calReady() ? ' · 5곳 모두 완료' : '');
       calZone = null;
@@ -711,8 +720,8 @@ function renderHit() {
     (h.dev === null ? '' : ` (평소 대비 ${h.dev >= 0 ? '+' : ''}${h.dev.toFixed(0)}%)`);
 
   $('posText').textContent = ZNAME[h.zone] + (calReady() ? '' : ' (보정 전 추정)');
-  $('ratioText').textContent = '센서 비율  위 ' + h.p.map(v => (v * 100).toFixed(0)).join(' / ') +
-    '  (위/오른쪽/아래/왼쪽 %)';
+  $('ratioText').textContent = '센서 비율  ' + h.p.map(v => (v * 100).toFixed(0)).join(' / ') +
+    '  (위/오른쪽/아래/왼쪽/중앙 %)';
   // 센서 하나라도 "포화 경고 기준" 이상이면 그 값은 최대치에 붙어서 비율이 틀어졌을 수 있다
   if (Math.max(...h.peaks) >= +$('sat').value) {
     $('ratioText').textContent += '  ⚠ 포화 가능: 이 타격은 위치 판별에 쓰지 마세요';
@@ -765,16 +774,18 @@ function drawPad() {
   g.stroke();
   g.setLineDash([]);
 
-  // 센서 4개: 패드 가장자리에 점, 안쪽에 이름
+  // 센서 5개: 가장자리 4개와 중앙 1개. 점과 이름을 그린다
   g.font = '12px sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const names = ['위 A0', '오른쪽 A1', '아래 A2', '왼쪽 A3'];
+  const names = ['위 A0', '오른쪽 A1', '아래 A2', '왼쪽 A3', '중앙 A4'];
   SENSOR_POS.forEach((s, i) => {
     g.fillStyle = css('--acc');
     g.beginPath(); g.arc(cx + s[0] * R, cy + s[1] * R, 7, 0, Math.PI * 2); g.fill();
     g.fillStyle = css('--mute');
-    g.fillText(names[i], cx + s[0] * (R - 34), cy + s[1] * (R - 18));
+    const lx = cx + s[0] * (R - 34);
+    const ly = cy + s[1] * (R - 18) + (s[0] === 0 && s[1] === 0 ? 20 : 0);   // 중앙 센서는 점 아래에 이름을 쓴다
+    g.fillText(names[i], lx, ly);
   });
 
   // 최근 15번의 타격 점. 오래될수록 흐리게, 가장 최근 것은 크고 주황색 링으로 표시
@@ -899,7 +910,7 @@ function renderCal() {
   box.innerHTML = '';
   for (const z of ZONES) {
     const b = document.createElement('button');
-    b.textContent = ZNAME[z] + (Array.isArray(cal[z]) ? ' ✓' : '');
+    b.textContent = ZNAME[z] + (hasCal(z) ? ' ✓' : '');
     b.onclick = () => {                                  // 이 버튼을 누르면 그 구역 보정을 시작
       calZone = z;
       calBuf = [];
@@ -1012,17 +1023,7 @@ $('btnStart').onclick = () => {
   if (M.running && !M.calib) {
     stopMetronome();
   } else {
-    if (+$('bpm').value < 10) {                 // 10을 넘으면 안내하고 시작하지 않는다
-      alert('BPM은 최소 10 이상 입력할 수 있습니다. 10 이상으로 입력해 주세요.');
-      $('bpm').value = 10;                      // 입력칸도 10으로 되돌린다
-      return;
-    }
-    if (+$('bpm').value >200) {
-      alert('BPM은 최대 200까지 입력할 수 있습니다. 200 이하로 입력해 주세요.');
-      $('bpm').value = 200;
-      return;
-    }
-    const bpm = Math.max(10, Math.min(200, +$('bpm').value || 100));   // 0~200으로 제한
+    const bpm = Math.max(40, Math.min(200, +$('bpm').value || 100));   // 40~200으로 제한
     startMetronome(bpm, +$('subdiv').value, false);
   }
 };
@@ -1061,7 +1062,7 @@ $('btnClear').onclick = () => {
 
 // [CSV로 저장]: 타격 기록을 표 파일로 내려받는다. (엑셀에서 한글이 안 깨지도록 맨 앞에 BOM 문자를 붙임)
 $('btnCsv').onclick = () => {
-  const rows = ['번호,기록시각ms,박번호,오차ms,위,오른쪽,아래,왼쪽,합계,판별위치,정답위치'];
+  const rows = ['번호,기록시각ms,박번호,오차ms,위,오른쪽,아래,왼쪽,중앙,합계,판별위치,정답위치'];
   for (const h of hits) {
     rows.push([
       h.n,

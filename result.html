@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>리듬미러 연습 결과</title>
+
+  <link rel="stylesheet" href="rhythmmirror.css">
+</head>
+
+<body>
+
+  <!-- ============================================================
+       상단 바: 제목 + 연습 정보 + 돌아가기
+       ============================================================ -->
+  <header>
+    <h1>리듬미러 연습 결과</h1>
+    <div class="row" style="margin:0">
+      <span class="chip" id="chipInfo">-</span>
+      <a href="rhythmmirror.html" class="chip on" style="text-decoration:none">← 연습 화면으로</a>
+    </div>
+  </header>
+
+  <!-- 저장된 연습이 없을 때 -->
+  <main id="empty" hidden>
+    <section class="card wide" style="text-align:center;padding:40px 16px">
+      <h2>아직 저장된 연습이 없습니다</h2>
+      <p class="sub">연습 화면에서 메트로놈 [시작]을 누르고 소리에 맞춰 친 뒤 [정지] 또는 [결과 보기]를 눌러 주세요.</p>
+      <a href="rhythmmirror.html" class="btn-big">연습하러 가기</a>
+    </section>
+  </main>
+
+  <main id="report" class="report" hidden>
+
+    <!-- ==========================================================
+         1. 한눈에 보기
+         ========================================================== -->
+    <section class="card wide">
+      <h2>한눈에 보기</h2>
+      <div class="summary">
+        <div><b id="sumHits">-</b><span>총 타격 수</span></div>
+        <div><b id="sumTime">-</b><span>연습 시간</span></div>
+        <div><b id="sumTiming" class="okc">-</b><span id="sumTimingLbl">박자 정확도 (허용 오차 안)</span></div>
+        <div><b id="sumStr" class="okc">-</b><span id="sumStrLbl">알맞은 세기로 친 비율</span></div>
+        <div><b id="sumZone">-</b><span id="sumZoneLbl">가장 많이 친 곳</span></div>
+      </div>
+      <div class="comment" id="sumComment"></div>
+    </section>
+
+    <!-- ==========================================================
+         2. 박자
+         ========================================================== -->
+    <section class="card wide">
+      <h2>박자를 얼마나 잘 지켰나</h2>
+
+      <div class="stats">
+        <div><b id="tMean">-</b><span>평균 오차 (빠름 − / 느림 +)</span></div>
+        <div><b id="tSd">-</b><span>흔들림 (표준편차)</span></div>
+        <div><b id="tOk">-</b><span>허용 오차 안</span></div>
+      </div>
+
+      <div class="legend" id="tLegend"></div>
+      <div class="sub">타격 순서별 박자 오차 (위쪽 = 느림, 아래쪽 = 빠름, 회색 선 = 최근 8번 평균)</div>
+      <div class="chart-wrap"><canvas id="chTime" width="900" height="240" data-minh="220"></canvas></div>
+
+      <div class="sub" style="margin-top:12px">오차 분포 (10ms 단위)</div>
+      <div class="chart-wrap"><canvas id="chHist" width="900" height="170" data-minh="150"></canvas></div>
+
+      <div class="comment" id="tComment"></div>
+    </section>
+
+    <!-- ==========================================================
+         3. 세기
+         ========================================================== -->
+    <section class="card wide">
+      <h2>알맞은 세기로 쳤나</h2>
+
+      <div class="stats">
+        <div><b id="sAvg">-</b><span>평균 세기</span></div>
+        <div><b id="sCv">-</b><span>세기 고르기 (변동 계수, 낮을수록 고름)</span></div>
+        <div><b id="sOk">-</b><span id="sOkLbl">알맞은 범위 안</span></div>
+      </div>
+
+      <div class="legend" id="sLegend"></div>
+      <div class="sub" id="sBandLbl">타격 순서별 세기 (초록 띠 = 알맞은 범위)</div>
+      <div class="chart-wrap"><canvas id="chStrength" width="900" height="220" data-minh="200"></canvas></div>
+
+      <div class="comment" id="sComment"></div>
+    </section>
+
+    <!-- ==========================================================
+         4. 타점 분포
+         ========================================================== -->
+    <section class="card">
+      <h2>타점 분포 (패드를 위에서 본 모습)</h2>
+      <div class="chart-wrap">
+        <canvas id="chPad" width="360" height="360" style="max-width:380px;margin:0 auto"></canvas>
+      </div>
+      <div class="legend" style="justify-content:center">
+        <span><i style="background:var(--acc)"></i>타격 한 번</span>
+        <span><i style="background:var(--early);border-radius:50%"></i>평균 위치</span>
+      </div>
+      <div class="sub" id="padNote" style="text-align:center"></div>
+    </section>
+
+    <section class="card">
+      <h2>구역별 타격 수</h2>
+      <div class="chart-wrap"><canvas id="chZone" width="440" height="230"></canvas></div>
+      <div class="comment" id="pComment"></div>
+    </section>
+
+    <!-- ==========================================================
+         5. 타격별 기록 (표)
+         ========================================================== -->
+    <section class="card wide">
+      <details>
+        <summary>타격별 기록 표 보기</summary>
+        <div style="max-height:320px;overflow:auto;margin-top:8px">
+          <table id="hitTable"></table>
+        </div>
+      </details>
+    </section>
+
+  </main>
+
+  <div class="tip" id="tip"></div>
+
+  <script src="rhythmmirror.config.js"></script>
+  <script src="result.js"></script>
+</body>
+
+</html>

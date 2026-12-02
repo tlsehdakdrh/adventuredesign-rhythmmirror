@@ -1,0 +1,461 @@
+/* ==========================================================
+   색상 변수 (밝은 모드 / 어두운 모드)
+   ========================================================== */
+:root {
+  --bg: #f5f4f0;
+  --card: #ffffff;
+  --ink: #1c1c1a;
+  --mute: #6a6963;
+  --line: #e1dfd8;
+
+  --acc: #1f6f5c;
+  --accsoft: #dff0ea;
+
+  --early: #c2410c;
+  --late: #1d4ed8;
+  --ok: #15803d;
+  --bad: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514;
+    --card: #201f1d;
+    --ink: #ecebe6;
+    --mute: #a3a19a;
+    --line: #363531;
+
+    --acc: #4fb79b;
+    --accsoft: #1e3a32;
+
+    --early: #fb923c;
+    --late: #60a5fa;
+    --ok: #4ade80;
+    --bad: #f87171;
+  }
+}
+
+/* ==========================================================
+   기본 설정
+   ========================================================== */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+h1 {
+  font-size: 20px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+  color: var(--mute);
+  font-weight: 600;
+}
+
+/* ==========================================================
+   레이아웃 (카드 격자)
+   ========================================================== */
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  padding: 16px 20px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+/* ==========================================================
+   폼 요소 (입력, 선택, 버튼)
+   ========================================================== */
+label {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input[type=number],
+select,
+input[type=text] {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+input[type=number] {
+  width: 76px;
+}
+
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--acc);
+}
+
+button.primary {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #fff;
+}
+
+button.stop {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ==========================================================
+   칩 / 배너
+   ========================================================== */
+.chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--mute);
+}
+
+.chip.on {
+  background: var(--accsoft);
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.chip.warn {
+  border-color: var(--early);
+  color: var(--early);
+}
+
+.banner {
+  background: #fff3cd;
+  color: #664d03;
+  border: 1px solid #ffe69c;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 10px 20px;
+  display: none;
+}
+
+/* ==========================================================
+   텍스트 보조 스타일
+   ========================================================== */
+.big {
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.sub {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.early { color: var(--early); }
+.late  { color: var(--late); }
+.okc   { color: var(--ok); }
+.badc  { color: var(--bad); }
+
+/* ==========================================================
+   박 표시 점 / 세기 막대
+   ========================================================== */
+.beats {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.beats i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--line);
+  display: block;
+  transition: background .05s;
+}
+
+.beats i.f {
+  background: var(--acc);
+}
+
+.beats i.a {
+  background: var(--early);
+}
+
+.bar {
+  height: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.bar > div {
+  height: 100%;
+  background: var(--acc);
+  width: 0;
+}
+
+/* ==========================================================
+   캔버스 / 표 / 로그
+   ========================================================== */
+canvas {
+  width: 100%;
+  display: block;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+
+th,
+td {
+  border: 1px solid var(--line);
+  padding: 4px 6px;
+  text-align: center;
+}
+
+th {
+  color: var(--mute);
+  font-weight: 600;
+}
+
+td.diag {
+  background: var(--accsoft);
+}
+
+pre {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  white-space: pre-wrap;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--mute);
+}
+
+ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+/* ==========================================================
+   통계 박스 (평균 / 표준편차 / 허용 오차 안)
+   ========================================================== */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.stats div {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+}
+
+.stats b {
+  display: block;
+  font-size: 20px;
+}
+
+.stats span {
+  font-size: 12px;
+  color: var(--mute);
+}
+
+/* ==========================================================
+   결과 보기 버튼 (연습 화면 맨 아래)
+   ========================================================== */
+.result-bar {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 4px 20px 32px;
+  text-align: center;
+}
+
+.result-bar button,
+a.btn-big {
+  display: inline-block;
+  font-size: 17px;
+  font-weight: 600;
+  padding: 12px 40px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.result-bar .sub {
+  margin-top: 8px;
+}
+
+a.btn-big {
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: #fff;
+}
+
+/* 개발자 설정 칸 (?dev=1 일 때만 보임) */
+.dev {
+  border-style: dashed;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ==========================================================
+   결과 화면
+   ========================================================== */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.summary > div {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.summary b {
+  display: block;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.summary span {
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--mute);
+  margin: 6px 0;
+}
+
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.comment {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--acc);
+  background: var(--bg);
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+}
+
+.tip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--card);
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  display: none;
+  z-index: 10;
+}
+
+.chart-wrap {
+  position: relative;
+}
+
+/* 결과 화면은 2칸 격자 (타점 분포 | 구역별 타격 수) */
+main.report {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+
+@media (max-width: 480px) {
+  main {
+    padding: 12px 16px;
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}

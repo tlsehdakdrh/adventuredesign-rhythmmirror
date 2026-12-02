@@ -8,6 +8,9 @@
  *  HTML은 버튼, 그래프 칸 같은 "그릇"만 만들고, 이 파일이 그 그릇 안에
  *  글자와 그림을 채우고 버튼이 눌렸을 때 할 일을 정합니다.
  *
+ *  문턱값, 소리 지연 보정 같은 "관리자만 바꾸는 값"은 rhythmmirror.config.js(CONFIG)에 있고,
+ *  연습이 끝나면 이번 연습 기록을 브라우저에 저장해서 result.html(결과 화면)이 읽어 갑니다.
+ *
  *  전체 흐름 (한 줄 요약)
  *  ---------------------
  *  아두이노가 "패드를 쳤다"는 정보를 글자 한 줄로 보냄
@@ -45,6 +48,7 @@
  *   F. 화면 갱신        : 계산 결과를 글자와 그림으로 보여주기
  *   G. 데모 입력        : 아두이노 없이 마우스로 화면 시험하기
  *   H. 버튼 연결        : 버튼을 누르면 어떤 함수를 부를지 이어주기
+ *   I. 연습 기록        : 시작~정지 사이의 타격을 모아 결과 화면으로 넘기기
  * ===================================================================== */
 
 'use strict';   // 오타로 만든 변수를 오류로 알려 주는 엄격 모드 (실수를 빨리 찾게 해 줌)
@@ -102,7 +106,12 @@ const SENSOR_POS = [[0, -1], [1, 0], [0, 1], [-1, 0], [0, 0]];
  *  상태 변수 : 프로그램이 돌아가는 동안 계속 바뀌는 값들
  * --------------------------------------------------------------------- */
 
-let audioOffset = store.get('audioOffset', 0);  // 이 컴퓨터의 소리 지연 보정값(ms). 따라치기 보정으로 구함.
+// 개발자 설정 칸을 보여 줄지: 주소에 ?dev=1 이 있거나 설정 파일의 DEV_MODE가 true일 때
+const DEV = !!CONFIG.DEV_MODE || new URLSearchParams(location.search).get('dev') === '1';
+
+let audioOffset = +CONFIG.AUDIO_OFFSET_MS || 0;  // 소리 지연 보정값(ms). 설정 파일에서 정한다 (개발자 설정 칸에서 임시로 바꿀 수 있음).
+let threshold = CONFIG.THRESHOLD;               // 아두이노에 보낼 문턱값. null이면 아두이노 코드의 값을 그대로 쓴다.
+let thrSent = false;                            // 이번 연결에서 문턱값을 보냈는가
 let cal = store.get('cal', {});                 // 위치 보정 결과. 예) { top:[0.40,0.15,0.10,0.15,0.20], ... }
 // 센서 개수가 다른(예: 4개짜리) 이전 보정값은 쓸 수 없으니 버린다. 센서가 5개가 되면 위치 보정을 다시 해야 한다.
 for (const z of ZONES) {
@@ -163,6 +172,7 @@ async function connect() {
 
     connected = true;
     rxBuf = '';
+    thrSent = false;   // 새 연결이므로 문턱값을 다시 보낸다
     resetSync();       // 이전 연결의 시계 정보를 지운다
     uiConn();          // 화면 위쪽 "연결됨" 표시 갱신
     log('연결됨');
@@ -289,6 +299,18 @@ function onSync(parts) {
   clockOffset = best.off;
   clockBest = best.rtt;
   uiConn();   // 화면 위의 "시계: ±n ms" 표시 갱신
+
+  // 첫 답장이 왔다 = 아두이노가 명령을 받을 준비가 됐다. 이때 설정 파일의 문턱값을 보낸다.
+  if (!thrSent) {
+    thrSent = true;
+    sendThreshold();
+  }
+}
+
+/** 설정된 문턱값(threshold)을 아두이노에 보낸다. null이면 보내지 않는다. */
+function sendThreshold() {
+  if (threshold === null || threshold === undefined || !isFinite(threshold)) return;
+  send('S' + Math.round(threshold));
 }
 
 
@@ -317,11 +339,20 @@ function onLine(line) {
 
   } else if (p[0] === 'I' && p.length >= 8) {
     // 상태 보고. 형식: I,문턱값,BPM,기준점 5개
-    $('devInfo').textContent = `문턱 ${p[1]} · 기준점 ${p.slice(3, 8).join('/')}`;
-    $('thr').value = p[1];
+    // 문턱값은 사용자에게 보여 주지 않는다 (개발자 설정 칸에서만 보임)
+    $('devInfo').textContent = `아두이노 준비됨 · 기준점 ${p.slice(3, 8).join('/')}` + (DEV ? ` · 문턱 ${p[1]}` : '');
+    if (DEV && threshold === null) $('thr').value = p[1];
+    // 아두이노가 다시 켜져서(리셋) 문턱값이 기본값으로 돌아갔으면 다시 보낸다
+    if (threshold !== null && +p[1] !== Math.round(threshold)) sendThreshold();
 
   } else if (p[0] === 'OK') {
-    $('devInfo').textContent = '명령 처리됨: ' + line;
+    if (p[1] === 'S') {
+      if (DEV) $('devMsg').textContent = `아두이노 문턱값 = ${p[2]}`;
+    } else if (p[1] === 'Z') {
+      $('devInfo').textContent = '기준점을 다시 쟀습니다 · ' + p.slice(2, 7).join('/');
+    } else {
+      $('devInfo').textContent = '명령 처리됨: ' + line;
+    }
   }
   // 그 밖의 줄(아두이노의 설명용 글자 등)은 기록만 하고 무시한다.
 }
@@ -397,6 +428,7 @@ function startMetronome(bpm, subdiv, calib) {
   M.running = true;
   M.calib = !!calib;
   M.calErrs = [];
+  if (!M.calib) beginPractice();             // 보정이 아니면 새 연습 기록을 시작한다
   M.timer = setInterval(schedule, 25);       // 25ms마다 "앞으로 올 소리"를 예약
   schedule();
   uiMetro();
@@ -404,6 +436,7 @@ function startMetronome(bpm, subdiv, calib) {
 
 /** 메트로놈을 멈춘다. */
 function stopMetronome() {
+  finishPractice();                          // 진행 중인 연습이 있으면 기록을 저장한다
   if (M.timer) clearInterval(M.timer);
   M.timer = null;
   M.running = false;
@@ -632,6 +665,12 @@ function addHit(pageT, peaks) {
     renderAcc();
   }
 
+  // --- 연습 기록: 메트로놈 연습 중의 타격을 모은다 (카운트인과 시작 전 타격은 제외) ---
+  //  시계가 아직 안 맞아 박자를 못 잰 타격(pageT=null)도 세기/타점 기록에는 넣는다.
+  if (practice && M.running && !M.calib && !calZone && (h.scored || pageT === null)) {
+    recordPractice(h);
+  }
+
   hits.push(h);
   lastHit = h;
   renderHit();   // "최근 타격" 칸 갱신
@@ -652,10 +691,12 @@ function median(arr) {
  */
 function finishAudioCalib() {
   audioOffset = Math.round(median(M.calErrs));
-  store.set('audioOffset', audioOffset);
   stopMetronome();
-  $('metroMsg').textContent =
-    `보정 완료: 이 컴퓨터는 소리보다 ${audioOffset >= 0 ? '+' : ''}${audioOffset}ms에 칩니다. 이후 판정에서 이 값을 뺍니다.`;
+  const v = (audioOffset >= 0 ? '+' : '') + audioOffset;
+  $('metroMsg').textContent = '보정 완료';
+  $('devMsg').textContent =
+    `보정 완료: 이 컴퓨터는 소리보다 ${v}ms에 칩니다. 이 창에서는 바로 적용됩니다. ` +
+    `계속 쓰려면 rhythmmirror.config.js 의 AUDIO_OFFSET_MS 를 ${audioOffset} 으로 바꾸세요.`;
   uiMetro();
 }
 
@@ -688,8 +729,10 @@ function uiMetro() {
   $('btnStart').textContent = M.running && !M.calib ? '정지' : '시작';
   $('btnStart').className = M.running && !M.calib ? 'stop' : 'primary';
   $('btnCalibAudio').disabled = M.running && !M.calib;
-  $('chipOff').textContent = `소리 지연 보정: ${audioOffset >= 0 ? '+' : ''}${audioOffset} ms`;
+  $('btnCalibAudio').textContent = M.calib ? '보정 취소' : '따라치기 보정';
+  $('offIn').value = audioOffset;
   if (!M.running) for (const d of $('beats').children) d.className = '';
+  uiPractice();
 }
 
 /** "3. 최근 타격" 칸: 박자 오차, 세기 막대, 위치, 센서 비율을 보여 준다. */
@@ -1003,8 +1046,21 @@ $('btnZ').onclick = () => {
   send('Z');
   $('devInfo').textContent = '기준점을 다시 재는 중… 패드를 건드리지 마세요';
 };
-// [적용]: 문턱값 입력칸의 숫자를 아두이노에 S숫자로 보낸다. 예) S20
-$('btnThr').onclick = () => send('S' + (+$('thr').value));
+// (개발자 설정) [아두이노에 적용]: 문턱값 입력칸의 숫자를 S숫자로 보낸다. 예) S70
+$('btnThr').onclick = () => {
+  const v = Math.round(+$('thr').value);
+  if (!(v >= 1 && v <= 1023)) return;
+  threshold = v;          // 이 창에서는 이 값을 쓴다 (아두이노가 리셋돼도 다시 보냄)
+  sendThreshold();
+};
+// (개발자 설정) 소리 지연 보정값을 직접 적용
+$('btnOff').onclick = () => {
+  const v = Math.round(+$('offIn').value);
+  if (!isFinite(v)) return;
+  audioOffset = v;
+  $('devMsg').textContent = `소리 지연 보정 = ${v} ms (이 창에서만)`;
+  uiMetro();
+};
 // [상태 확인]: ? 명령
 $('btnQ').onclick = () => send('?');
 // 아래쪽 명령 입력칸: 쓰고 [보내기] 또는 엔터
@@ -1037,6 +1093,7 @@ $('btnCalibAudio').onclick = () => {
   $('bpm').value = 80;
   startMetronome(80, 1, true);
   $('metroMsg').textContent = '카운트인 후 12번을 소리에 맞춰 치세요';
+  $('devMsg').textContent = '따라치기 보정 중: 80BPM 소리에 맞춰 12번 치세요';
 };
 
 // [보정 초기화]: 저장된 위치 보정을 모두 지운다
@@ -1090,10 +1147,101 @@ for (const id of ['tol', 'full']) {
 
 
 /* =====================================================================
+ *  I. 연습 기록 -> 결과 화면
+ *
+ *  메트로놈 [시작]부터 [정지]까지가 "연습 한 번"이다.
+ *  그동안의 타격(카운트인 제외)을 모아 두었다가, 정지하면 브라우저에 저장한다.
+ *  [결과 보기]를 누르면 result.html 이 저장된 "가장 최근 연습"을 읽어서 보여 준다.
+ * ===================================================================== */
+
+let practice = null;      // 진행 중인 연습 (없으면 null)
+let lastSaved = store.get('lastPractice', null);   // 가장 최근에 저장된 연습
+
+/** 새 연습을 시작한다. (메트로놈 [시작] 때 불림) */
+function beginPractice() {
+  practice = {
+    v: 1,
+    startedAt: Date.now(),        // 시작한 날짜/시각
+    t0: performance.now(),        // 경과 시간 계산용
+    bpm: M.bpm,
+    subdiv: M.subdiv,
+    hits: [],
+  };
+  uiPractice();
+}
+
+/** 타격 한 번을 연습 기록에 넣는다. 결과 화면에 필요한 값만 짧게 남긴다. */
+function recordPractice(h) {
+  const r1 = v => Math.round(v * 10) / 10;
+  const r3 = v => Math.round(v * 1000) / 1000;
+  practice.hits.push({
+    n: practice.hits.length + 1,                         // 이번 연습에서 몇 번째 타격
+    at: r1((performance.now() - practice.t0) / 1000),    // 시작 후 몇 초
+    err: h.err === null ? null : r1(h.err),              // 박자 오차(ms), 못 쟀으면 null
+    str: r1(Math.min(100, h.sum / +$('full').value * 100)),   // 세기(%)
+    sum: h.sum,                                          // 센서 피크 합계
+    zone: h.zone,                                        // 판별된 구역
+    x: r3(h.pos.x), y: r3(h.pos.y),                      // 패드 위 위치 (-1~1)
+    sat: Math.max(...h.peaks) >= +$('sat').value,        // 포화 가능성
+  });
+  uiPractice();
+}
+
+/** 연습을 끝내고 저장한다. (메트로놈 [정지] 때 불림) 친 타격이 없으면 저장하지 않는다. */
+function finishPractice() {
+  if (!practice) return;
+  const pr = practice;
+  practice = null;
+  if (pr.hits.length) {
+    delete pr.t0;
+    pr.endedAt = Date.now();
+    pr.tol = +$('tol').value;                      // 허용 오차(ms)
+    pr.full = +$('full').value;                    // 가득 찬 눈금
+    pr.strMin = CONFIG.STRENGTH_GOOD_MIN;          // 알맞은 세기 범위(%)
+    pr.strMax = CONFIG.STRENGTH_GOOD_MAX;
+    pr.calibrated = calReady();                    // 위치 보정을 마친 상태였는가
+    store.set('lastPractice', pr);
+    lastSaved = pr;
+  }
+  uiPractice();
+}
+
+/** 메트로놈 칸의 "이번 연습" 표시와 결과 보기 안내 문구를 갱신한다. */
+function uiPractice() {
+  const chip = $('chipSession');
+  if (practice) {
+    chip.textContent = `이번 연습: ${practice.hits.length}번`;
+    chip.className = 'chip on';
+    $('resultHint').textContent = '[결과 보기]를 누르면 연습을 마치고 결과로 이동합니다.';
+  } else if (lastSaved) {
+    chip.textContent = `지난 연습: ${lastSaved.hits.length}번`;
+    chip.className = 'chip';
+    $('resultHint').textContent = '가장 최근 연습의 결과를 볼 수 있습니다.';
+  } else {
+    chip.textContent = '이번 연습: -';
+    chip.className = 'chip';
+    $('resultHint').textContent = '메트로놈 [시작] → 연습 → [정지] 후 눌러 주세요.';
+  }
+}
+
+// [결과 보기]: 연습 중이면 멈추고(=저장), 저장된 연습이 있으면 결과 화면으로 이동
+$('btnResult').onclick = () => {
+  if (M.running && !M.calib) stopMetronome();
+  if (lastSaved) {
+    location.href = 'result.html';
+  } else {
+    $('resultHint').textContent = '아직 저장된 연습이 없습니다. 메트로놈 [시작]을 누르고 소리에 맞춰 쳐 보세요.';
+  }
+};
+
+
+/* =====================================================================
  *  시작: 페이지를 열면 맨 처음 한 번 실행되는 부분
  * ===================================================================== */
 $('accTarget').innerHTML = ZONES.map(z => `<option value="${z}">${ZNAME[z]}</option>`).join('');
 if (!('serial' in navigator)) $('noSerial').style.display = 'block';   // 지원 안 하는 브라우저면 안내 문구
+$('devPanel').hidden = !DEV;                                            // 개발자 설정 칸은 ?dev=1 일 때만
+$('thr').value = threshold ?? '';
 renderCal();
 renderAcc();
 uiConn();
@@ -1109,4 +1257,6 @@ window.__rm = {
   get hits() { return hits; },
   get cal() { return cal; },
   get audioOffset() { return audioOffset; },
+  get threshold() { return threshold; },
+  get practice() { return practice; },
 };

@@ -6,343 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>리듬미러 연습 화면</title>
 
-  <style>
-    /* ==========================================================
-       색상 변수 (밝은 모드 / 어두운 모드)
-       ========================================================== */
-    :root {
-      --bg: #f5f4f0;
-      --card: #ffffff;
-      --ink: #1c1c1a;
-      --mute: #6a6963;
-      --line: #e1dfd8;
-
-      --acc: #1f6f5c;
-      --accsoft: #dff0ea;
-
-      --early: #c2410c;
-      --late: #1d4ed8;
-      --ok: #15803d;
-      --bad: #b91c1c;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #151514;
-        --card: #201f1d;
-        --ink: #ecebe6;
-        --mute: #a3a19a;
-        --line: #363531;
-
-        --acc: #4fb79b;
-        --accsoft: #1e3a32;
-
-        --early: #fb923c;
-        --late: #60a5fa;
-        --ok: #4ade80;
-        --bad: #f87171;
-      }
-    }
-
-    /* ==========================================================
-       기본 설정
-       ========================================================== */
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font: 15px/1.5 "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
-    }
-
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--line);
-      background: var(--card);
-    }
-
-    h1 {
-      font-size: 20px;
-      margin: 0;
-    }
-
-    h2 {
-      font-size: 15px;
-      margin: 0 0 10px;
-      color: var(--mute);
-      font-weight: 600;
-    }
-
-    /* ==========================================================
-       레이아웃 (카드 격자)
-       ========================================================== */
-    main {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 14px;
-      padding: 16px 20px;
-      max-width: 1280px;
-      margin: 0 auto;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 16px;
-    }
-
-    .wide {
-      grid-column: 1 / -1;
-    }
-
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin: 6px 0;
-    }
-
-    /* ==========================================================
-       폼 요소 (입력, 선택, 버튼)
-       ========================================================== */
-    label {
-      color: var(--mute);
-      font-size: 13px;
-    }
-
-    input,
-    select,
-    button {
-      font: inherit;
-      color: inherit;
-    }
-
-    input[type=number],
-    select,
-    input[type=text] {
-      background: var(--bg);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 6px 8px;
-    }
-
-    input[type=number] {
-      width: 76px;
-    }
-
-    button {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 7px 12px;
-      cursor: pointer;
-    }
-
-    button:hover {
-      border-color: var(--acc);
-    }
-
-    button.primary {
-      background: var(--acc);
-      border-color: var(--acc);
-      color: #fff;
-    }
-
-    button.stop {
-      background: var(--bad);
-      border-color: var(--bad);
-      color: #fff;
-    }
-
-    button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    /* ==========================================================
-       칩 / 배너
-       ========================================================== */
-    .chip {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 99px;
-      font-size: 13px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      color: var(--mute);
-    }
-
-    .chip.on {
-      background: var(--accsoft);
-      border-color: var(--acc);
-      color: var(--acc);
-    }
-
-    .chip.warn {
-      border-color: var(--early);
-      color: var(--early);
-    }
-
-    .banner {
-      background: #fff3cd;
-      color: #664d03;
-      border: 1px solid #ffe69c;
-      border-radius: 8px;
-      padding: 8px 12px;
-      margin: 10px 20px;
-      display: none;
-    }
-
-    /* ==========================================================
-       텍스트 보조 스타일
-       ========================================================== */
-    .big {
-      font-size: 42px;
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-    }
-
-    .sub {
-      color: var(--mute);
-      font-size: 13px;
-    }
-
-    .early { color: var(--early); }
-    .late  { color: var(--late); }
-    .okc   { color: var(--ok); }
-
-    /* ==========================================================
-       박 표시 점 / 세기 막대
-       ========================================================== */
-    .beats {
-      display: flex;
-      gap: 8px;
-      margin: 8px 0;
-    }
-
-    .beats i {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: var(--line);
-      display: block;
-      transition: background .05s;
-    }
-
-    .beats i.f {
-      background: var(--acc);
-    }
-
-    .beats i.a {
-      background: var(--early);
-    }
-
-    .bar {
-      height: 12px;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-
-    .bar > div {
-      height: 100%;
-      background: var(--acc);
-      width: 0;
-    }
-
-    /* ==========================================================
-       캔버스 / 표 / 로그
-       ========================================================== */
-    canvas {
-      width: 100%;
-      display: block;
-    }
-
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      font-size: 13px;
-    }
-
-    th,
-    td {
-      border: 1px solid var(--line);
-      padding: 4px 6px;
-      text-align: center;
-    }
-
-    th {
-      color: var(--mute);
-      font-weight: 600;
-    }
-
-    td.diag {
-      background: var(--accsoft);
-    }
-
-    pre {
-      margin: 0;
-      max-height: 180px;
-      overflow: auto;
-      font: 12px/1.4 ui-monospace, Consolas, monospace;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 8px;
-      white-space: pre-wrap;
-    }
-
-    details summary {
-      cursor: pointer;
-      color: var(--mute);
-    }
-
-    ol {
-      margin: 6px 0 0;
-      padding-left: 20px;
-      color: var(--mute);
-      font-size: 13px;
-    }
-
-    /* ==========================================================
-       통계 박스 (평균 / 표준편차 / 허용 오차 안)
-       ========================================================== */
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .stats div {
-      background: var(--bg);
-      border-radius: 8px;
-      padding: 8px;
-      text-align: center;
-    }
-
-    .stats b {
-      display: block;
-      font-size: 20px;
-    }
-
-    .stats span {
-      font-size: 12px;
-      color: var(--mute);
-    }
-  </style>
+  <link rel="stylesheet" href="rhythmmirror.css">
 </head>
 
 <body>
@@ -381,9 +45,6 @@
 
       <div class="row">
         <button id="btnZ" disabled title="패드를 건드리지 않은 상태에서 눌러 주세요">기준점 다시 재기</button>
-        <label>문턱값</label>
-        <input type="number" id="thr" value="15" min="3" max="500">
-        <button id="btnThr" disabled>적용</button>
         <button id="btnQ" disabled>상태 확인</button>
       </div>
 
@@ -395,7 +56,8 @@
           <li>아두이노를 USB로 연결하고 [연결]을 눌러 포트를 고릅니다.</li>
           <li>위의 "시계"가 ±몇 ms로 표시되면 준비 완료입니다.</li>
           <li>5곳의 위치 보정(아래)을 각각 10번씩 칩니다.</li>
-          <li>메트로놈 [따라치기 보정]을 한 번 하고, [시작]을 누릅니다.</li>
+          <li>메트로놈 [시작]을 누르고 연습한 뒤 [정지]를 누릅니다.</li>
+          <li>맨 아래 [결과 보기]를 눌러 이번 연습의 기록을 확인합니다.</li>
         </ol>
       </details>
     </section>
@@ -423,8 +85,7 @@
 
       <div class="row">
         <button class="primary" id="btnStart">시작</button>
-        <button id="btnCalibAudio">따라치기 보정</button>
-        <span class="chip" id="chipOff">소리 지연 보정: 0 ms</span>
+        <span class="chip" id="chipSession">이번 연습: -</span>
       </div>
 
       <div class="beats" id="beats">
@@ -543,6 +204,34 @@
       <div class="row">
         <button id="btnCsv">타격 기록 CSV로 저장</button>
         <button id="btnClear">기록 지우기</button>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         개발자 설정 (주소에 ?dev=1 을 붙이거나 CONFIG.DEV_MODE=true 일 때만 보임)
+         평소 값은 rhythmmirror.config.js 에서 정한다.
+         ========================================================== -->
+    <section class="card wide dev" id="devPanel" hidden>
+      <h2>개발자 설정 (사용자 화면에는 보이지 않음)</h2>
+
+      <div class="row">
+        <label>문턱값</label>
+        <input type="number" id="thr" min="1" max="1023">
+        <button id="btnThr" disabled>아두이노에 적용</button>
+        <span class="sub">기본값: rhythmmirror.config.js 의 THRESHOLD</span>
+      </div>
+
+      <div class="row">
+        <label>소리 지연 보정</label>
+        <input type="number" id="offIn" min="-300" max="300">
+        <label>ms</label>
+        <button id="btnOff">적용</button>
+        <button id="btnCalibAudio">따라치기 보정</button>
+        <span class="sub">기본값: AUDIO_OFFSET_MS</span>
+      </div>
+      <div class="sub" id="devMsg">여기서 바꾼 값은 이 창에서만 쓰입니다. 계속 쓰려면 설정 파일에 적어 주세요.</div>
+
+      <div class="row">
         <input type="text" id="cmd" placeholder="아두이노 명령 (예: M100)" style="width:220px">
         <button id="btnSend" disabled>보내기</button>
       </div>
@@ -555,6 +244,15 @@
 
   </main>
 
+  <!-- ============================================================
+       결과 보기: 누르면 이번 연습 기록을 저장하고 결과 화면으로 이동
+       ============================================================ -->
+  <div class="result-bar">
+    <button class="primary" id="btnResult">결과 보기</button>
+    <div class="sub" id="resultHint">메트로놈 [시작] → 연습 → [정지] 후 눌러 주세요.</div>
+  </div>
+
+  <script src="rhythmmirror.config.js"></script>
   <script src="rhythmmirror.js"></script>
 </body>
 
